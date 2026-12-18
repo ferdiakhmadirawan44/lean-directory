@@ -88,74 +88,81 @@ private theorem close_state_exact (target recipient : LeanSVM.AccountView)
         · simp [SolanaM.require, SolanaM.fail] at h
 
 
-/-- Peel one disjoint `writeU64` off a `readU64` goal; side conditions are
-    discharged by `omega` from the address facts in context. -/
-macro "peel_read" : tactic =>
-  `(tactic|
-    (refine Eq.trans (readU64_writeU64_disjoint_span _ _ _ _ ?_ ?_ ?_) ?_
-     · omega
-     · omega
-     · unfold spansDisjoint; omega))
-
-/-- Peel one `writeU64` not covering the read byte off a `mem` goal. -/
-macro "peel_mem" : tactic =>
-  `(tactic|
-    (refine Eq.trans (mem_writeU64_outside_span _ _ _ _ ?_ ?_) ?_
-     · omega
-     · unfold inSpan; omega))
-
-
-
 /-- Address-arithmetic facts for `omega`, from the bound/disjointness hyps. -/
-macro "close_facts" t:ident r:ident ht:ident hr:ident hdj:ident : tactic =>
-  `(tactic|
-    (have htgt' : ($t).toNat ≤ 2 ^ 64 - 256 := by
-       have hle := UInt64.le_iff_toNat_le.mp ($ht)
-       have hl : (0xFFFFFFFFFFFFFF00 : UInt64).toNat = 2 ^ 64 - 256 := by decide
-       omega
-     have hrec' : (($r) + ABI.accLamportsOffset).toNat ≤ 2 ^ 64 - 9 := by
-       have hle := UInt64.le_iff_toNat_le.mp ($hr)
-       have hl : (0xFFFFFFFFFFFFFFF7 : UInt64).toNat = 2 ^ 64 - 9 := by decide
-       omega
-     have h8 : (8 : UInt64).toNat = 8 := rfl
-     have h16 : (16 : UInt64).toNat = 16 := rfl
-     have h24 : (24 : UInt64).toNat = 24 := rfl
-     have h40 : (ABI.accOwnerOffset).toNat = 40 := rfl
-     have h72 : (ABI.accLamportsOffset).toNat = 72 := rfl
-     have h80 : (ABI.accDataLenOffset).toNat = 80 := rfl
-     have h88 : (ABI.accDataOffset).toNat = 88 := rfl
-     have ht40 : (($t) + ABI.accOwnerOffset).toNat = ($t).toNat + 40 :=
-       u64_add_toNat_noWrap (by omega)
-     have ht72 : (($t) + ABI.accLamportsOffset).toNat = ($t).toNat + 72 :=
-       u64_add_toNat_noWrap (by omega)
-     have ht80 : (($t) + ABI.accDataLenOffset).toNat = ($t).toNat + 80 :=
-       u64_add_toNat_noWrap (by omega)
-     have ht88 : (($t) + ABI.accDataOffset).toNat = ($t).toNat + 88 :=
-       u64_add_toNat_noWrap (by omega)
-     have hown : (LeanSVM.AccountView.ownerPtr ($t)).toNat = ($t).toNat + 40 := ht40
-     have hown8 : (LeanSVM.AccountView.ownerPtr ($t) + 8).toNat =
-         ($t).toNat + 48 := by
-       rw [u64_add_toNat_noWrap (by omega)]; omega
-     have hown16 : (LeanSVM.AccountView.ownerPtr ($t) + 16).toNat =
-         ($t).toNat + 56 := by
-       rw [u64_add_toNat_noWrap (by omega)]; omega
-     have hown24 : (LeanSVM.AccountView.ownerPtr ($t) + 24).toNat =
-         ($t).toNat + 64 := by
-       rw [u64_add_toNat_noWrap (by omega)]; omega
-     have hdata : (LeanSVM.AccountView.dataPtr ($t)).toNat = ($t).toNat + 88 := ht88
-     have hdisj' : (($r) + ABI.accLamportsOffset).toNat + 8 ≤ ($t).toNat + 40 ∨
-         ($t).toNat + 96 ≤ (($r) + ABI.accLamportsOffset).toNat := by
-       rcases ($hdj) with hd | hd
-       · left
-         have hle := UInt64.le_iff_toNat_le.mp hd
-         rw [u64_add_toNat_noWrap (by omega :
-           (($r) + ABI.accLamportsOffset).toNat + (8 : UInt64).toNat < 2 ^ 64)] at hle
-         omega
-       · right
-         have hle := UInt64.le_iff_toNat_le.mp hd
-         rw [u64_add_toNat_noWrap (by omega :
-           (($t) + ABI.accDataOffset).toNat + (8 : UInt64).toNat < 2 ^ 64)] at hle
-         omega))
+private theorem close_facts (target recipient : LeanSVM.AccountView)
+    (htgt : target ≤ 0xFFFFFFFFFFFFFF00)
+    (hrec : recipient + ABI.accLamportsOffset ≤ 0xFFFFFFFFFFFFFFF7)
+    (hdisj : recipient + ABI.accLamportsOffset + 8 ≤ target + ABI.accOwnerOffset ∨
+      target + ABI.accDataOffset + 8 ≤ recipient + ABI.accLamportsOffset) :
+    target.toNat ≤ 2 ^ 64 - 256 ∧
+    (recipient + ABI.accLamportsOffset).toNat ≤ 2 ^ 64 - 9 ∧
+    (8 : UInt64).toNat = 8 ∧
+    (16 : UInt64).toNat = 16 ∧
+    (24 : UInt64).toNat = 24 ∧
+    (ABI.accOwnerOffset).toNat = 40 ∧
+    (ABI.accLamportsOffset).toNat = 72 ∧
+    (ABI.accDataLenOffset).toNat = 80 ∧
+    (ABI.accDataOffset).toNat = 88 ∧
+    (target + ABI.accOwnerOffset).toNat = target.toNat + 40 ∧
+    (target + ABI.accLamportsOffset).toNat = target.toNat + 72 ∧
+    (target + ABI.accDataLenOffset).toNat = target.toNat + 80 ∧
+    (target + ABI.accDataOffset).toNat = target.toNat + 88 ∧
+    (LeanSVM.AccountView.ownerPtr target).toNat = target.toNat + 40 ∧
+    (LeanSVM.AccountView.ownerPtr target + 8).toNat = target.toNat + 48 ∧
+    (LeanSVM.AccountView.ownerPtr target + 16).toNat = target.toNat + 56 ∧
+    (LeanSVM.AccountView.ownerPtr target + 24).toNat = target.toNat + 64 ∧
+    (LeanSVM.AccountView.dataPtr target).toNat = target.toNat + 88 ∧
+    ((recipient + ABI.accLamportsOffset).toNat + 8 ≤ target.toNat + 40 ∨
+      target.toNat + 96 ≤ (recipient + ABI.accLamportsOffset).toNat) := by
+  have htgt' : target.toNat ≤ 2 ^ 64 - 256 := by
+    have hle := UInt64.le_iff_toNat_le.mp htgt
+    have hl : (0xFFFFFFFFFFFFFF00 : UInt64).toNat = 2 ^ 64 - 256 := by decide
+    omega
+  have hrec' : (recipient + ABI.accLamportsOffset).toNat ≤ 2 ^ 64 - 9 := by
+    have hle := UInt64.le_iff_toNat_le.mp hrec
+    have hl : (0xFFFFFFFFFFFFFFF7 : UInt64).toNat = 2 ^ 64 - 9 := by decide
+    omega
+  have h8 : (8 : UInt64).toNat = 8 := rfl
+  have h16 : (16 : UInt64).toNat = 16 := rfl
+  have h24 : (24 : UInt64).toNat = 24 := rfl
+  have h40 : (ABI.accOwnerOffset).toNat = 40 := rfl
+  have h72 : (ABI.accLamportsOffset).toNat = 72 := rfl
+  have h80 : (ABI.accDataLenOffset).toNat = 80 := rfl
+  have h88 : (ABI.accDataOffset).toNat = 88 := rfl
+  have ht40 : (target + ABI.accOwnerOffset).toNat = target.toNat + 40 :=
+    u64_add_toNat_noWrap (by omega)
+  have ht72 : (target + ABI.accLamportsOffset).toNat = target.toNat + 72 :=
+    u64_add_toNat_noWrap (by omega)
+  have ht80 : (target + ABI.accDataLenOffset).toNat = target.toNat + 80 :=
+    u64_add_toNat_noWrap (by omega)
+  have ht88 : (target + ABI.accDataOffset).toNat = target.toNat + 88 :=
+    u64_add_toNat_noWrap (by omega)
+  have hown : (LeanSVM.AccountView.ownerPtr target).toNat = target.toNat + 40 := ht40
+  have hown8 : (LeanSVM.AccountView.ownerPtr target + 8).toNat =
+      target.toNat + 48 := by
+    rw [u64_add_toNat_noWrap (by omega)]; omega
+  have hown16 : (LeanSVM.AccountView.ownerPtr target + 16).toNat =
+      target.toNat + 56 := by
+    rw [u64_add_toNat_noWrap (by omega)]; omega
+  have hown24 : (LeanSVM.AccountView.ownerPtr target + 24).toNat =
+      target.toNat + 64 := by
+    rw [u64_add_toNat_noWrap (by omega)]; omega
+  have hdata : (LeanSVM.AccountView.dataPtr target).toNat = target.toNat + 88 := ht88
+  have hdisj' : (recipient + ABI.accLamportsOffset).toNat + 8 ≤ target.toNat + 40 ∨
+      target.toNat + 96 ≤ (recipient + ABI.accLamportsOffset).toNat := by
+    rcases hdisj with hd | hd
+    · left
+      have hle := UInt64.le_iff_toNat_le.mp hd
+      rw [u64_add_toNat_noWrap (by omega :
+        (recipient + ABI.accLamportsOffset).toNat + (8 : UInt64).toNat < 2 ^ 64)] at hle
+      omega
+    · right
+      have hle := UInt64.le_iff_toNat_le.mp hd
+      rw [u64_add_toNat_noWrap (by omega :
+        (target + ABI.accDataOffset).toNat + (8 : UInt64).toNat < 2 ^ 64)] at hle
+      omega
+  exact ⟨htgt', hrec', h8, h16, h24, h40, h72, h80, h88, ht40, ht72, ht80, ht88,
+    hown, hown8, hown16, hown24, hdata, hdisj'⟩
 
 
 private theorem close_target_lamports_zero (target recipient : LeanSVM.AccountView) (s s' : SvmState)
@@ -166,20 +173,22 @@ private theorem close_target_lamports_zero (target recipient : LeanSVM.AccountVi
     (h : Geppetto.AccountView.close target recipient s = .ok () s') :
     s'.readU64 (target + ABI.accLamportsOffset) = 0 := by
   rcases close_state_exact target recipient s s' h with ⟨-, -, -, -, hs'⟩
-  close_facts target recipient htgt hrec hdisj
+  obtain ⟨htgt', hrec', h8, h16, h24, h40, h72, h80, h88, ht40, ht72, ht80,
+      ht88, hown, hown8, hown16, hown24, hdata, hdisj'⟩ :=
+    close_facts target recipient htgt hrec hdisj
   rw [hs']; dsimp only
   clear hs' h htgt hrec hdisj
-  peel_read; peel_read; peel_read; peel_read; peel_read
+  rw [readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by unfold spansDisjoint; omega)]; rw [readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by unfold spansDisjoint; omega)]; rw [readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by unfold spansDisjoint; omega)]; rw [readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by unfold spansDisjoint; omega)]; rw [readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by unfold spansDisjoint; omega)]
   by_cases hd : ((s.writeU64 (target + ABI.accLamportsOffset) 0).writeU64
         (recipient + ABI.accLamportsOffset)
         (s.readU64 (recipient + ABI.accLamportsOffset) +
           s.readU64 (target + ABI.accLamportsOffset))).readU64
         (target + ABI.accDataLenOffset) ≥ 8
   · simp only [hd, ↓reduceIte]
-    peel_read; peel_read
+    rw [readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by unfold spansDisjoint; omega)]; rw [readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by unfold spansDisjoint; omega)]
     rw [SvmState.readU64_writeU64_same]
   · simp only [hd, ↓reduceIte]
-    peel_read
+    rw [readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by unfold spansDisjoint; omega)]
     rw [SvmState.readU64_writeU64_same]
 
 private theorem close_recipient_credited (target recipient : LeanSVM.AccountView) (s s' : SvmState)
@@ -192,17 +201,19 @@ private theorem close_recipient_credited (target recipient : LeanSVM.AccountView
       s.readU64 (recipient + ABI.accLamportsOffset) +
         s.readU64 (target + ABI.accLamportsOffset) := by
   rcases close_state_exact target recipient s s' h with ⟨-, -, -, -, hs'⟩
-  close_facts target recipient htgt hrec hdisj
+  obtain ⟨htgt', hrec', h8, h16, h24, h40, h72, h80, h88, ht40, ht72, ht80,
+      ht88, hown, hown8, hown16, hown24, hdata, hdisj'⟩ :=
+    close_facts target recipient htgt hrec hdisj
   rw [hs']; dsimp only
   clear hs' h htgt hrec hdisj
-  peel_read; peel_read; peel_read; peel_read; peel_read
+  rw [readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by unfold spansDisjoint; omega)]; rw [readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by unfold spansDisjoint; omega)]; rw [readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by unfold spansDisjoint; omega)]; rw [readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by unfold spansDisjoint; omega)]; rw [readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by unfold spansDisjoint; omega)]
   by_cases hd : ((s.writeU64 (target + ABI.accLamportsOffset) 0).writeU64
         (recipient + ABI.accLamportsOffset)
         (s.readU64 (recipient + ABI.accLamportsOffset) +
           s.readU64 (target + ABI.accLamportsOffset))).readU64
         (target + ABI.accDataLenOffset) ≥ 8
   · simp only [hd, ↓reduceIte]
-    peel_read
+    rw [readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by unfold spansDisjoint; omega)]
     rw [SvmState.readU64_writeU64_same]
   · simp only [hd, ↓reduceIte]
     rw [SvmState.readU64_writeU64_same]
@@ -215,10 +226,12 @@ private theorem close_data_len_zero (target recipient : LeanSVM.AccountView) (s 
     (h : Geppetto.AccountView.close target recipient s = .ok () s') :
     s'.readU64 (target + ABI.accDataLenOffset) = 0 := by
   rcases close_state_exact target recipient s s' h with ⟨-, -, -, -, hs'⟩
-  close_facts target recipient htgt hrec hdisj
+  obtain ⟨htgt', hrec', h8, h16, h24, h40, h72, h80, h88, ht40, ht72, ht80,
+      ht88, hown, hown8, hown16, hown24, hdata, hdisj'⟩ :=
+    close_facts target recipient htgt hrec hdisj
   rw [hs']; dsimp only
   clear hs' h htgt hrec hdisj
-  peel_read; peel_read; peel_read; peel_read
+  rw [readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by unfold spansDisjoint; omega)]; rw [readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by unfold spansDisjoint; omega)]; rw [readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by unfold spansDisjoint; omega)]; rw [readU64_writeU64_disjoint_span _ _ _ _ (by omega) (by omega) (by unfold spansDisjoint; omega)]
   rw [SvmState.readU64_writeU64_same]
 
 
@@ -230,13 +243,15 @@ private theorem close_owner_zero_0 (target recipient : LeanSVM.AccountView) (s s
     (h : Geppetto.AccountView.close target recipient s = .ok () s') (k : UInt64) (hk : k.toNat < 8) :
     s'.mem (target + ABI.accOwnerOffset + k) = 0 := by
   rcases close_state_exact target recipient s s' h with ⟨-, -, -, -, hs'⟩
-  close_facts target recipient htgt hrec hdisj
+  obtain ⟨htgt', hrec', h8, h16, h24, h40, h72, h80, h88, ht40, ht72, ht80,
+      ht88, hown, hown8, hown16, hown24, hdata, hdisj'⟩ :=
+    close_facts target recipient htgt hrec hdisj
   have hx : (target + ABI.accOwnerOffset + k).toNat =
       target.toNat + 40 + k.toNat := by
     rw [u64_add_toNat_noWrap (by omega)]; omega
   rw [hs']; dsimp only
   clear hs' h htgt hrec hdisj
-  peel_mem; peel_mem; peel_mem
+  rw [mem_writeU64_outside_span _ _ _ _ (by omega) (by unfold inSpan; omega)]; rw [mem_writeU64_outside_span _ _ _ _ (by omega) (by unfold inSpan; omega)]; rw [mem_writeU64_outside_span _ _ _ _ (by omega) (by unfold inSpan; omega)]
   exact LeanSVM.CPI.mem_writeU64_zero_inside _ _ _ (by omega) (by omega) (by omega)
 
 private theorem close_owner_zero_1 (target recipient : LeanSVM.AccountView) (s s' : SvmState)
@@ -247,13 +262,15 @@ private theorem close_owner_zero_1 (target recipient : LeanSVM.AccountView) (s s
     (h : Geppetto.AccountView.close target recipient s = .ok () s') (k : UInt64) (hk : 8 ≤ k.toNat ∧ k.toNat < 16) :
     s'.mem (target + ABI.accOwnerOffset + k) = 0 := by
   rcases close_state_exact target recipient s s' h with ⟨-, -, -, -, hs'⟩
-  close_facts target recipient htgt hrec hdisj
+  obtain ⟨htgt', hrec', h8, h16, h24, h40, h72, h80, h88, ht40, ht72, ht80,
+      ht88, hown, hown8, hown16, hown24, hdata, hdisj'⟩ :=
+    close_facts target recipient htgt hrec hdisj
   have hx : (target + ABI.accOwnerOffset + k).toNat =
       target.toNat + 40 + k.toNat := by
     rw [u64_add_toNat_noWrap (by omega)]; omega
   rw [hs']; dsimp only
   clear hs' h htgt hrec hdisj
-  peel_mem; peel_mem
+  rw [mem_writeU64_outside_span _ _ _ _ (by omega) (by unfold inSpan; omega)]; rw [mem_writeU64_outside_span _ _ _ _ (by omega) (by unfold inSpan; omega)]
   exact LeanSVM.CPI.mem_writeU64_zero_inside _ _ _ (by omega) (by omega) (by omega)
 
 private theorem close_owner_zero_2 (target recipient : LeanSVM.AccountView) (s s' : SvmState)
@@ -264,13 +281,15 @@ private theorem close_owner_zero_2 (target recipient : LeanSVM.AccountView) (s s
     (h : Geppetto.AccountView.close target recipient s = .ok () s') (k : UInt64) (hk : 16 ≤ k.toNat ∧ k.toNat < 24) :
     s'.mem (target + ABI.accOwnerOffset + k) = 0 := by
   rcases close_state_exact target recipient s s' h with ⟨-, -, -, -, hs'⟩
-  close_facts target recipient htgt hrec hdisj
+  obtain ⟨htgt', hrec', h8, h16, h24, h40, h72, h80, h88, ht40, ht72, ht80,
+      ht88, hown, hown8, hown16, hown24, hdata, hdisj'⟩ :=
+    close_facts target recipient htgt hrec hdisj
   have hx : (target + ABI.accOwnerOffset + k).toNat =
       target.toNat + 40 + k.toNat := by
     rw [u64_add_toNat_noWrap (by omega)]; omega
   rw [hs']; dsimp only
   clear hs' h htgt hrec hdisj
-  peel_mem
+  rw [mem_writeU64_outside_span _ _ _ _ (by omega) (by unfold inSpan; omega)]
   exact LeanSVM.CPI.mem_writeU64_zero_inside _ _ _ (by omega) (by omega) (by omega)
 
 private theorem close_owner_zero_3 (target recipient : LeanSVM.AccountView) (s s' : SvmState)
@@ -281,7 +300,9 @@ private theorem close_owner_zero_3 (target recipient : LeanSVM.AccountView) (s s
     (h : Geppetto.AccountView.close target recipient s = .ok () s') (k : UInt64) (hk : 24 ≤ k.toNat ∧ k.toNat < 32) :
     s'.mem (target + ABI.accOwnerOffset + k) = 0 := by
   rcases close_state_exact target recipient s s' h with ⟨-, -, -, -, hs'⟩
-  close_facts target recipient htgt hrec hdisj
+  obtain ⟨htgt', hrec', h8, h16, h24, h40, h72, h80, h88, ht40, ht72, ht80,
+      ht88, hown, hown8, hown16, hown24, hdata, hdisj'⟩ :=
+    close_facts target recipient htgt hrec hdisj
   have hx : (target + ABI.accOwnerOffset + k).toNat =
       target.toNat + 40 + k.toNat := by
     rw [u64_add_toNat_noWrap (by omega)]; omega
