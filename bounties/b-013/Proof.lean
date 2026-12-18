@@ -100,7 +100,7 @@ theorem initializeQuota_writesWithin (quota authority : AccountView)
 
 /-- Eliminate a successful entrypoint run: parsing, checks, and dispatch all
     happen in the unchanged pre-s0, and success means operation `1`
-    (initialize) or `2` (reserve) succeeded from `s0`. -/
+    (init) or `2` (reserve) succeeded from `s0`. -/
 private theorem entrypoint_ok_elim (input : Ptr) (s0 s1 : SvmState)
     (h : entrypoint input s0 = .ok () s1) :
     ∃ quota authority ix programId,
