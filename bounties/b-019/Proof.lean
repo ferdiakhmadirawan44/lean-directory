@@ -160,7 +160,7 @@ theorem decode_ok {p len : UInt64} {v : ActionView} {s s' : SvmState}
     obtain ⟨ho3len, hs6⟩ := hu2
     subst s6
     have ho3len' : o3 = len := by simpa using ho3len
-    -- unixTs / epoch loads (or 0). Do-notation pushed the continuation into
+    -- unixTs / epoch loads (or 0). Do-blocks pushed the continuation into
     -- the if-branches, so split on the two Bools and invert each branch with
     -- `bind_ok_iff`; the four cases are handled uniformly.
     have hex : ∃ unixTs epoch : UInt64,
